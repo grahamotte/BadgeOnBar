@@ -2,11 +2,23 @@
 
 ## Code Moto
 
-This repo is based on Code Moto. Code Moto is a basis/template repository that provides tools and patterns for downstream repositories. From a downstream repository, the basis repository is typically available at `../CodeMoto`. If the current repository is named `CodeMoto`, changes affect the Code Moto framework itself.
+Code Moto is a template repository that provides tools and patterns for the downstream repositories based on it. From a downstream repository, it is typically available at `../CodeMoto`. In the repository named `CodeMoto`, changes affect the template itself.
 
-Repositories based on Code Moto may omit components or add their own. Backport broadly useful tools and changes to `CodeMoto` when practical.
+The "Repo Specific" section at the end belongs to the repository it is in, and merges keep that repository's text. Everything above it is shared.
 
-The "Repo Specific" section blow contains rules specific to this repo only.
+### Working Downstream
+
+- Add project features in project-owned files. Change a Code Moto file only for a good reason, and backport the change to `CodeMoto` when the reason would apply to other projects.
+- Leave unused components, such as `backend/`, `frontend/`, or `apps/android/`, in place: they are harmless, and removing them makes merges harder. Remove one only when it actually interferes, and say why in Repo Specific.
+- Put project mise tasks and tools in `.config/mise/conf.d/project.toml`, not `mise.toml`, whose version wins when both pin a tool.
+- Put project deploy code in `deploy/project.rb`, which overrides the hooks in `deploy/lib/base_project.rb`, and use the `config.json` keys below where they fit. Files in `deploy/lib/` and `deploy/patches/` load automatically.
+- Lockfiles belong to each project. Regenerate them there; they need not match Code Moto's.
+
+### Deployment
+
+Repo Specific says either "This repository is not deployed." or "This repository is deployed to <host or domain>." Only when it says deployed, deploy with `mise deploy` and the [deploy runbook](runbooks/deploy.md). Otherwise the `deploy/` tooling is inherited and unused: do not run either, even when a card or comment says to, because deploying can create a real droplet and changes DNS. Changes backported to Code Moto reach production through each downstream's own merge and deploy.
+
+When `config.json` has only `website` subdomains, `mise deploy` publishes only the Astro website to Cloudflare Workers and there is no droplet. Do not add `frontend`, `backend`, or `port` subdomains to such a project; the next deploy would create a droplet on DigitalOcean.
 
 ## Project Rules
 
@@ -84,7 +96,7 @@ Every change to this repository follows Mr. Moto's workflow: run `mr workflow` b
 - `apps/` - Mobile apps for iOS and Android.
 - `assets/` - Shared images and media.
 - `backend/` - Ruby on Rails API server.
-- `config.json` - Non-secret configuration, including mobile app release (`apps`) and subdomain (`subdomains`) settings. Code reads it directly instead of `ENV`. Each subdomain entry has a required `source`: `website` (the Astro site on Cloudflare Workers), `frontend` (a React site in `frontend/subdomains/<name>` served from the droplet), or `backend` (Rails on the droplet). The default layout puts the website at the apex and `www`, the React app at `app`, and the Rails API at `api`. A config with only `website` entries needs no droplet. A `frontend` entry may list `backendPaths`, nginx location matches such as `"/.well-known/"` or `"~ ^/(mcp|oauth/)"` that its server proxies to Rails instead of serving the React app. Deploy sends HSTS, `nosniff`, a referrer policy, and a same-origin Content Security Policy with the React app's responses but not with those Rails paths; a `frontend` entry's optional `contentSecurityPolicy` string replaces that policy, for example to allow an external font host. Optional `redirectDomains` lists other domains that `mise deploy` 301-redirects to `domain` through Cloudflare, keeping the path and query; deploy replaces each redirect zone's Single Redirect rules. Deploy adds Fastmail MX, DKIM, and SPF (`~all`) records and a `p=quarantine` DMARC record sending reports to `dmarc@` at the same domain to `domain` and every redirect domain, replacing any other SPF or DMARC record there. Optional `resendDomains` lists the domains that also send through Resend, each `{ "domain", "region", "dkimPublicKey" }` with the region and the `resend._domainkey` TXT value copied from the Resend dashboard; deploy adds that domain's `send` MX and SPF records and the Resend DKIM record, and replaces them when the config changes. Deploy writes the droplet one `.env`, mode 0600, holding `.env.production` without the keys and globs listed in the required `operatorOnlyEnvKeys`, which only the operator machine reads. Code Moto lists `APPLE_*`, `CLOUDFLARE_TOKEN`, `DEPLOY_PASSWORD`, `DEPLOY_SSH_KEY_*`, and `DIGITAL_OCEAN_TOKEN`; a project adds its own operator-only keys or removes any its droplet needs. Never list a key the app reads at runtime.
+- `config.json` - Non-secret configuration, including mobile app release (`apps`) and subdomain (`subdomains`) settings. Code reads it directly instead of `ENV`. Each subdomain entry has a required `source`: `website` (the Astro site on Cloudflare Workers), `frontend` (a React site in `frontend/subdomains/<name>` served from the droplet), `backend` (Rails on the droplet), or `port` (a droplet service on the local port in the entry's required `port`). The default layout puts the website at the apex and `www`, the React app at `app`, and the Rails API at `api`. A `frontend` entry may list `backendPaths`, nginx location matches such as `"/.well-known/"` or `"~ ^/(mcp|oauth/)"` that its server proxies to Rails instead of serving the React app. Deploy sends HSTS, `nosniff`, a referrer policy, and a same-origin Content Security Policy with the React app's responses but not with those Rails paths; a `frontend` entry's optional `contentSecurityPolicy` string replaces that policy, for example to allow an external font host. A `backend` entry's optional `uploadLimits` maps nginx location matches to body size limits, such as `{ "/bridge": "100m" }`. Optional `unmanagedDnsComments` lists DNS record comments; deploy ignores records whose comment exactly matches one. Optional `redirectDomains` lists other domains that `mise deploy` 301-redirects to `domain` through Cloudflare, keeping the path and query; deploy replaces each redirect zone's Single Redirect rules. Deploy adds Fastmail MX, DKIM, and SPF (`~all`) records and a `p=quarantine` DMARC record sending reports to `dmarc@` at the same domain to `domain` and every redirect domain, replacing any other SPF or DMARC record there. Optional `resendDomains` lists the domains that also send through Resend, each `{ "domain", "region", "dkimPublicKey" }` with the region and the `resend._domainkey` TXT value copied from the Resend dashboard; deploy adds that domain's `send` MX and SPF records and the Resend DKIM record, and replaces them when the config changes. Deploy writes the droplet one `.env`, mode 0600, holding `.env.production` without the keys and globs listed in the required `operatorOnlyEnvKeys`, which only the operator machine reads. Code Moto lists `APPLE_*`, `CLOUDFLARE_TOKEN`, `DEPLOY_PASSWORD`, `DEPLOY_SSH_KEY_*`, and `DIGITAL_OCEAN_TOKEN`; a project adds its own operator-only keys or removes any its droplet needs. Never list a key the app reads at runtime.
 - `deploy/` - Backend and frontend deployment tooling. On the droplet, the `api` and `job` services, migrations, `mise runner:production`, and the production console run as the unprivileged `app` user, which has no sudo or SSH keys, owns the production database, and can write only `backend/tmp`, `backend/storage`, `backend/log`, and its home. The passwordless-sudo deploy user runs everything else.
 - `docs/` - Project documentation in Markdown.
 - `frontend/` - React frontend sites served from the droplet.
@@ -106,11 +118,4 @@ Run `mise tasks` to discover available tasks and their descriptions, including d
 
 ## Repo Specific
 
-### Deployment
-
-This repository is not deployed. Code Moto is a template, so do not run `mise deploy` or the [deploy runbook](runbooks/deploy.md) for it, even when a card or comment says to deploy it; deploying creates a real droplet and changes DNS. The `deploy/` tooling is inherited by downstream repositories, which are usually deployed. Backported changes reach production through each downstream's own merge and deploy.
-
-Every Code Moto downstream repository states deployment in its own Repo Specific section with one of these lines, and merges preserve it:
-
-- Not deployed: "This repository is not deployed. Do not run `mise deploy` or the [deploy runbook](runbooks/deploy.md). The `deploy/` tooling is inherited from Code Moto and unused."
-- Deployed: "This repository is deployed to <host or domain> with `mise deploy` and the [deploy runbook](runbooks/deploy.md)."
+This repository is not deployed. It is Code Moto itself, the template.
