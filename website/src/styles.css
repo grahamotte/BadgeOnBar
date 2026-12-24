@@ -3,6 +3,8 @@
 @theme {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-display: var(--font-sans);
+  --container-site: 64rem;
   --color-page: light-dark(#f7f6f3, #1c1c1e);
   --color-card: light-dark(#ffffff, #262628);
   --color-desk: light-dark(#e7e4dd, #2c2c2f);
@@ -64,7 +66,12 @@ kbd {
   white-space: nowrap;
 }
 
+.brand img {
+  border-radius: 7px;
+}
+
 .prose-policy h1 {
+  font-family: var(--font-display);
   font-size: 2rem;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -72,13 +79,30 @@ kbd {
 
 .prose-policy h2 {
   padding-top: 1.25rem;
+  font-family: var(--font-display);
   font-size: 1.125rem;
   font-weight: 600;
 }
 
-.prose-policy p {
+.prose-policy h3 {
+  padding-top: 0.5rem;
+  font-weight: 600;
+}
+
+.prose-policy p,
+.prose-policy li {
   color: var(--color-ink-2);
   line-height: 1.65;
+}
+
+.prose-policy ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+
+.prose-policy strong {
+  color: var(--color-ink);
+  font-weight: 600;
 }
 
 .prose-policy code {
