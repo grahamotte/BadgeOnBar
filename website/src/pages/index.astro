@@ -1,9 +1,14 @@
 ---
 import config from "../../../config.json";
 import Layout from "../layouts/Layout.astro";
+import type { Site } from "../lib/site";
+
+const site: Site = config.site;
 ---
 
 <Layout>
-  <h1 class="text-3xl">{config.site.title}</h1>
-  <p class="max-w-xl text-neutral-400">{config.site.description}</p>
+  <div class={site.appLayout ? "m-auto flex flex-col items-center gap-6 p-8 text-center" : "contents"}>
+    <h1 class="text-3xl">{site.title}</h1>
+    <p class="max-w-xl text-neutral-400">{site.description}</p>
+  </div>
 </Layout>
