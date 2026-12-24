@@ -63,6 +63,7 @@ module DeployTestIsolation
     FileUtils.rm_rf(@deploy_test_dir)
     Constants.config_path = nil
     Constants.local_env_path = nil
+    Constants.mise_config_paths = nil
     Constants.instance_variable_set(:@config, nil)
     super
   end

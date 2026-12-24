@@ -1,9 +1,15 @@
 class Constants
   class << self
-    attr_writer :config_path, :local_env_path
+    attr_writer :config_path, :local_env_path, :mise_config_paths
 
     def local_root = File.dirname(File.dirname(File.dirname(__FILE__)))
     def config_path = @config_path || File.join(local_root, "config.json")
+    def mise_config_paths
+      @mise_config_paths || [
+        File.join(local_root, ".config", "mise", "conf.d", "project.toml"),
+        File.join(local_root, "mise.toml"),
+      ]
+    end
     def config = @config ||= JSON.parse(File.read(config_path), symbolize_names: true)
     def remote_root = "/var/www/#{domain}"
     def remote_home_dir = "/home/#{deploy_user}"
