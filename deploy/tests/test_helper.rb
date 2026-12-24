@@ -15,6 +15,7 @@ module DeployTestMethods
   CMD_SSH = Cmd.method(:ssh)
   CMD_SSH_WRITE = Cmd.method(:ssh_write)
   REQ_CALL = Req.method(:call)
+  PROJECT = Project
 end
 
 [ BasePatch, Cloudflare, Instance ].each do |klass|
@@ -46,6 +47,7 @@ module DeployTestIsolation
   def before_setup
     @deploy_test_dir = Dir.mktmpdir
     $cache = Cache.new(dir: File.join(@deploy_test_dir, "cache"))
+    use_project(Class.new(BaseProject))
     configure_config_fixture
     Constants.instance_variable_set(:@ssh_key_path, File.join(@deploy_test_dir, "id_rsa"))
     Instance.clear
@@ -66,6 +68,11 @@ module DeployTestIsolation
   end
 
   private
+
+  def use_project(project)
+    Object.send(:remove_const, :Project)
+    Object.const_set(:Project, project)
+  end
 
   def configure_config_fixture
     Constants.config_path = File.join(@deploy_test_dir, "config.json")
