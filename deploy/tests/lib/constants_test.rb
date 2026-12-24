@@ -144,4 +144,17 @@ class ConstantsTest < Minitest::Test
 
     assert_equal File.join(Constants.local_root, ".env.production"), Constants.local_env_path
   end
+
+  def test_default_mise_config_paths
+    Constants.mise_config_paths = nil
+
+    assert_equal(
+      [
+        File.join(Constants.local_root, ".config", "mise", "conf.d", "project.toml"),
+        File.join(Constants.local_root, "mise.toml"),
+      ],
+      Constants.mise_config_paths,
+    )
+    assert Constants.mise_config_paths.all? { |path| File.exist?(path) }
+  end
 end
