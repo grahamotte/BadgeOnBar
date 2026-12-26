@@ -21,6 +21,7 @@ class DevelopmentDatabaseTest < ActiveSupport::TestCase
   def setup
     super
     @configurations = ActiveRecord::Base.configurations
+    @migrations_paths = ActiveRecord::Migrator.migrations_paths
     @root = Settings.method(:root)
     @connect = PG.method(:connect)
     @capture3 = Open3.method(:capture3)
@@ -34,6 +35,7 @@ class DevelopmentDatabaseTest < ActiveSupport::TestCase
     pool = ActiveRecord::Base.connection_pool
     pool.singleton_class.remove_method(:migration_context) if pool.singleton_methods.include?(:migration_context)
     ActiveRecord::Base.configurations = @configurations
+    ActiveRecord::Migrator.migrations_paths = @migrations_paths
     Settings.define_singleton_method(:root, @root)
     PG.define_singleton_method(:connect, @connect)
     Open3.define_singleton_method(:capture3, @capture3)
@@ -146,6 +148,7 @@ class DevelopmentDatabaseTest < ActiveSupport::TestCase
     DevelopmentDatabase.prepare
 
     assert_equal 0, migrations
+    assert_equal [ Rails.root.join("db/migrate").to_s ], ActiveRecord::Migrator.migrations_paths
   end
 
   def test_prepare_migrates_when_the_database_does_not_exist

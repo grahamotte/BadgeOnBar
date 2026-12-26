@@ -36,6 +36,7 @@ class DevelopmentDatabase
     end
 
     def pending?
+      ActiveRecord::Migrator.migrations_paths = ActiveRecord::Tasks::DatabaseTasks.migrations_paths
       ActiveRecord::Base.connection_pool.migration_context.needs_migration?
     rescue ActiveRecord::NoDatabaseError
       true
