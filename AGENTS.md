@@ -52,6 +52,10 @@ When `config.json` has only `website` subdomains, `mise deploy` publishes only t
 - Do not use `sleep`; use an event- or state-based approach instead.
 - Add trailing commas to multiline argument lists and collections.
 
+## Databases
+
+The main checkout uses the `<database>_development` and `<database>_test` databases, and each worktree has its own of both, named with its directory appended, such as `<database>_development_moto_12`. The first `rails runner`, `rails console`, or `rails db:migrate` in a worktree, including through `mise start`, `mise runner`, `mise query`, and `mise db:migrate`, copies the main checkout's development database without its GoodJob rows, or loads the schema when there is none to copy. Runner and console apply pending migrations every time. Changes a worktree makes to its data or schema stay in that worktree, and `mise test` drops the databases of removed worktrees. To copy the main checkout's data again, run `rails db:drop` from `backend/`.
+
 ## TypeScript
 
 - Treat nullable values as both `null` and `undefined`; use `nullish()` in Zod schemas and check for both states.
