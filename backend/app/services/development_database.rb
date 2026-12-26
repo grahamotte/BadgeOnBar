@@ -13,28 +13,44 @@ class DevelopmentDatabase
     def prepare
       output = $stdout
       $stdout = $stderr
-      copy
-      ActiveRecord::Tasks::DatabaseTasks.migrate_all
+      synchronize do |connection|
+        copy_missing(connection)
+        ActiveRecord::Tasks::DatabaseTasks.migrate_all if pending?
+      end
     ensure
       $stdout = output
     end
 
     def copy
-      source = Settings.main_development_database
-      target = Settings.development_database
-      return if target == source || target != configured
+      synchronize { |connection| copy_missing(connection) }
+    end
 
+    private
+
+    def synchronize
       connection = PG.connect(dbname: "postgres")
-      connection.exec_params("SELECT pg_advisory_lock(hashtext($1))", [ target ])
-      databases = connection.exec("SELECT datname FROM pg_database").column_values(0)
-      return if databases.include?(target) || databases.exclude?(source)
-
-      copy_database(connection, source, target)
+      connection.exec_params("SELECT pg_advisory_lock(hashtext($1))", [ configured ])
+      yield connection
     ensure
       connection&.close
     end
 
-    private
+    def pending?
+      ActiveRecord::Base.connection_pool.migration_context.needs_migration?
+    rescue ActiveRecord::NoDatabaseError
+      true
+    end
+
+    def copy_missing(connection)
+      source = Settings.main_development_database
+      target = Settings.development_database
+      return if target == source || target != configured
+
+      databases = connection.exec("SELECT datname FROM pg_database").column_values(0)
+      return if databases.include?(target) || databases.exclude?(source)
+
+      copy_database(connection, source, target)
+    end
 
     def configured
       ActiveRecord::Base.configurations.configs_for(env_name: "development", name: "primary").database

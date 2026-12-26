@@ -31,6 +31,8 @@ class DevelopmentDatabaseTest < ActiveSupport::TestCase
   end
 
   def teardown
+    pool = ActiveRecord::Base.connection_pool
+    pool.singleton_class.remove_method(:migration_context) if pool.singleton_methods.include?(:migration_context)
     ActiveRecord::Base.configurations = @configurations
     Settings.define_singleton_method(:root, @root)
     PG.define_singleton_method(:connect, @connect)
@@ -87,7 +89,9 @@ class DevelopmentDatabaseTest < ActiveSupport::TestCase
 
     DevelopmentDatabase.copy
 
-    assert_empty connection.statements
+    assert_equal 1, connection.statements.size
+    assert_empty @commands
+    assert connection.closed
   end
 
   def test_does_not_copy_when_another_database_is_configured
@@ -95,7 +99,9 @@ class DevelopmentDatabaseTest < ActiveSupport::TestCase
 
     DevelopmentDatabase.copy
 
-    assert_empty connection.statements
+    assert_equal 1, connection.statements.size
+    assert_empty @commands
+    assert connection.closed
   end
 
   def test_failed_copy_never_becomes_the_worktree_database
@@ -110,11 +116,13 @@ class DevelopmentDatabaseTest < ActiveSupport::TestCase
     assert connection.closed
   end
 
-  def test_prepare_copies_then_migrates_without_writing_to_stdout
+  def test_prepare_copies_then_migrates_under_one_lock_without_writing_to_stdout
     connection = configure([ "sample_development" ])
-    copied = nil
+    events = []
+    commands = @commands
+    stub_pending(true)
     ActiveRecord::Tasks::DatabaseTasks.define_singleton_method(:migrate_all) do
-      copied = connection.closed
+      events << [ commands.size, connection.closed ]
       puts "migrating"
     end
 
@@ -123,12 +131,43 @@ class DevelopmentDatabaseTest < ActiveSupport::TestCase
       puts "result"
     end
 
-    assert copied
+    assert_equal [ [ 1, nil ] ], events
+    assert connection.closed
     assert_equal "result\n", stdout
     assert_includes stderr, "migrating"
   end
 
+  def test_prepare_does_not_migrate_an_up_to_date_database
+    configure([ "sample_development", "sample_development_moto_1" ])
+    migrations = 0
+    stub_pending(false)
+    ActiveRecord::Tasks::DatabaseTasks.define_singleton_method(:migrate_all) { migrations += 1 }
+
+    DevelopmentDatabase.prepare
+
+    assert_equal 0, migrations
+  end
+
+  def test_prepare_migrates_when_the_database_does_not_exist
+    configure([], worktree: false)
+    migrations = 0
+    stub_pending(ActiveRecord::NoDatabaseError)
+    ActiveRecord::Tasks::DatabaseTasks.define_singleton_method(:migrate_all) { migrations += 1 }
+
+    DevelopmentDatabase.prepare
+
+    assert_equal 1, migrations
+  end
+
   private
+
+  def stub_pending(result)
+    ActiveRecord::Base.connection_pool.define_singleton_method(:migration_context) do
+      Object.new.tap do |context|
+        context.define_singleton_method(:needs_migration?) { result.is_a?(Class) ? raise(result) : result }
+      end
+    end
+  end
 
   def configure(databases, worktree: true, database: nil, success: true)
     checkout = File.join(@directory, "moto-1")
