@@ -56,3 +56,8 @@ website/dist
 website/.astro
 website/.wrangler
 website/wrangler.json
+.mise.local.toml
+.swiftpm/
+DerivedData/
+*.xcscmblueprint
+*.xcuserstate
